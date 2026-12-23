@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>引力弦 Gravity String</title>
+<meta name="description" content="一個按鍵的星際擺盪遊戲。按住勾住星球，放開沿切線飛出去，沿著真實的二十八宿巡天一周。打開網頁就能玩。">
+<meta name="theme-color" content="#0a1122">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="引力弦">
+<meta property="og:type" content="website">
+<meta property="og:title" content="引力弦 Gravity String">
+<meta property="og:description" content="按住，勾住星球。放開，飛出去。沿著真實的二十八宿巡天一周，打開網頁就能玩。">
+<meta property="og:url" content="https://pkbdemo.github.io/gravity-string/">
+<meta property="og:image" content="https://pkbdemo.github.io/gravity-string/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:locale:alternate" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://pkbdemo.github.io/gravity-string/">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<link rel="preload" href="assets/fonts/display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/text.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<!-- modules -->
+<link rel="modulepreload" href="src/audio/engine.js">
+<link rel="modulepreload" href="src/audio/music.js">
+<link rel="modulepreload" href="src/audio/scores.js">
+<link rel="modulepreload" href="src/audio/sfx.js">
+<link rel="modulepreload" href="src/core/dmath.js">
+<link rel="modulepreload" href="src/core/replay.js">
+<link rel="modulepreload" href="src/core/rng.js">
+<link rel="modulepreload" href="src/core/sim.js">
+<link rel="modulepreload" href="src/core/world.js">
+<link rel="modulepreload" href="src/data/codex.js">
+<link rel="modulepreload" href="src/data/demos.js">
+<link rel="modulepreload" href="src/data/mansions.js">
+<link rel="modulepreload" href="src/data/skins.js">
+<link rel="modulepreload" href="src/input.js">
+<link rel="modulepreload" href="src/offline.js">
+<link rel="modulepreload" href="src/render/assets.js">
+<link rel="modulepreload" href="src/render/camera.js">
+<link rel="modulepreload" href="src/render/comet.js">
+<link rel="modulepreload" href="src/render/fx.js">
+<link rel="modulepreload" href="src/render/gl.js">
+<link rel="modulepreload" href="src/render/palette.js">
+<link rel="modulepreload" href="src/render/renderer.js">
+<link rel="modulepreload" href="src/render/scene.js">
+<link rel="modulepreload" href="src/render/shaders.js">
+<link rel="modulepreload" href="src/render/sky.js">
+<link rel="modulepreload" href="src/save.js">
+<link rel="modulepreload" href="src/ui/dial.js">
+<link rel="modulepreload" href="src/ui/i18n.js">
+<link rel="modulepreload" href="src/ui/ink.js">
+<link rel="modulepreload" href="src/ui/share.js">
+<link rel="modulepreload" href="src/ui/sign.js">
+<link rel="modulepreload" href="src/ui/strings.js">
+<link rel="modulepreload" href="src/ui/ui.js">
+<!-- /modules -->
+<script type="module" src="src/main.js"></script>
+</head>
+<body>
+<canvas id="stage" aria-hidden="true"></canvas>
+<div id="fade" aria-hidden="true"></div>
+
+<main id="ui">
+  <section id="boot" role="status">
+    <canvas id="bootdial" aria-hidden="true"></canvas>
+    <p id="bootmsg" data-t="loading">展開星圖</p>
+    <button id="bootretry" class="link" hidden data-t="reload">重新載入</button>
+  </section>
+
+  <section id="title" class="screen" hidden>
+    <header class="mast">
+      <h1 aria-label="引力弦 Gravity String"><span class="han" aria-hidden="true">引力弦</span><span class="lat" aria-hidden="true"><span>Gravity</span> <span>String</span></span></h1>
+      <p class="sub" data-t="sub">巡天二十八宿</p>
+    </header>
+    <div class="dialbox">
+      <canvas id="dial" aria-hidden="true"></canvas>
+      <div class="dialmid"><p id="bestlabel"></p><p id="bestnum"></p><p id="bestwhere"></p></div>
+      <div class="starts" id="starts" role="radiogroup"></div>
+    </div>
+    <div class="launch">
+      <p class="how" data-t="how">按住，勾住星球。放開，飛出去。</p>
+      <button id="go" class="big"><span data-t="start">啟程</span></button>
+      <p class="hint" id="gohint">點畫面任何地方，或按空白鍵</p>
+      <div class="modes">
+        <button id="daily" class="mode"><span data-t="daily">今日星圖</span><small id="dailynote"></small></button>
+        <button id="zen" class="mode"><span data-t="zen">漫遊</span><small data-t="zenNote">不會墜毀，慢慢飛</small></button>
+      </div>
+    </div>
+    <nav class="more">
+      <button id="opencodex" class="link" data-t="codex">星宿錄</button>
+      <button id="openskins" class="link" data-t="skins">彗星譜</button>
+      <button id="opensettings" class="link" data-t="settings">設定</button>
+      <button id="langbtn" class="link" data-t="langBtn">English</button>
+    </nav>
+  </section>
+
+  <section id="hud" hidden>
+    <div class="tally"><p id="score">0</p><p class="chain"><b id="mult"></b><i id="chainbar"><i></i></i></p><p id="rival"></p></div>
+    <canvas id="mini" aria-hidden="true"></canvas>
+    <button id="pausebtn" aria-label="暫停"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></button>
+  </section>
+  <div id="pops" aria-hidden="true"></div>
+  <p id="teach" role="status"></p>
+  <p id="toast" role="status"></p>
+
+  <section id="over" class="screen" hidden>
+    <div class="verdict">
+      <p id="cause"></p>
+      <div class="scoreline"><p id="final">0</p><p id="stamp" hidden></p></div>
+      <p id="arrived"></p>
+      <p id="runstats"></p>
+      <p id="unlock" hidden></p>
+      <div class="acts">
+        <button id="again" class="big"><span data-t="again">再飛一次</span></button>
+        <button id="share" class="mode"><span data-t="share">分享</span></button>
+        <button id="home" class="mode"><span data-t="home">回星圖</span></button>
+      </div>
+      <p id="tip"></p>
+    </div>
+    <canvas id="rundial" aria-hidden="true"></canvas>
+  </section>
+</main>
+
+<dialog id="pause" class="sheet slim"><h2 data-t="paused">暫停</h2>
+  <div class="stack"><button id="resume" class="big"><span data-t="resume">繼續</span></button><button id="restart" class="mode"><span data-t="restart">重新開始</span></button><button id="pausesettings" class="mode"><span data-t="settings">設定</span></button><button id="quit" class="mode"><span data-t="quit">回星圖</span></button></div>
+</dialog>
+<dialog id="codex" class="sheet wide"><header><h2 data-t="codex">星宿錄</h2><p data-t="codexNote"></p><button class="shut" data-close></button></header><div id="scroll" tabindex="0"></div></dialog>
+<dialog id="skins" class="sheet wide"><header><h2 data-t="skins">彗星譜</h2><p data-t="skinsNote"></p><button class="shut" data-close></button></header><div id="atlas" role="radiogroup"></div><div class="pick"><p id="skinname"></p><p id="skinneed"></p><button id="useskin" class="mode"><span></span></button></div></dialog>
+<dialog id="settings" class="sheet"><header><h2 data-t="settings">設定</h2><button class="shut" data-close></button></header>
+  <form method="dialog" id="setform">
+    <label><span data-t="music">音樂</span><input type="range" id="setmusic" min="0" max="1" step="0.05"></label>
+    <label><span data-t="sfx">音效</span><input type="range" id="setsfx" min="0" max="1" step="0.05"></label>
+    <fieldset><legend data-t="speed">遊戲速度</legend><label><input type="radio" name="speed" value="0.8"><span data-t="s80">從容</span></label><label><input type="radio" name="speed" value="0.9"><span data-t="s90">稍慢</span></label><label><input type="radio" name="speed" value="1"><span data-t="s100">標準</span></label></fieldset>
+    <fieldset><legend data-t="gfx">畫質</legend><label><input type="radio" name="gfx" value="auto"><span data-t="gauto">自動</span></label><label><input type="radio" name="gfx" value="high"><span data-t="ghigh">精細</span></label><label><input type="radio" name="gfx" value="low"><span data-t="glow">省電</span></label></fieldset>
+    <label class="tick"><span data-t="reduce">減少閃光與晃動</span><input type="checkbox" id="setreduce" role="switch"></label>
+    <p class="keys" data-t="keys"></p>
+    <p class="keys"><a href="https://github.com/pkbdemo/gravity-string/blob/main/CREDITS.md" target="_blank" rel="noopener" data-t="credits">授權與素材</a></p>
+  </form>
+</dialog>
+<dialog id="duel" class="sheet slim"><h2 data-t="challenge">有人下了戰帖</h2><p id="dueltext"></p><div class="stack"><button id="accept" class="big"><span data-t="accept">應戰</span></button><button class="mode" data-close><span data-t="home">回星圖</span></button></div></dialog>
+<dialog id="sharebox" class="sheet"><header><h2 data-t="shareTitle">分享這次飛行</h2><button class="shut" data-close></button></header><img id="card" alt=""><p data-t="shareNote"></p><div class="row"><button id="copylink" class="mode"><span data-t="copy">複製連結</span></button><button id="saveimg" class="mode"><span data-t="saveImg">儲存圖片</span></button></div></dialog>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;color:#e7c987;background:#0a1122">《引力弦》需要開啟 JavaScript 才能飛行。 Gravity String needs JavaScript to fly.</p></noscript>
+</body>
+</html>

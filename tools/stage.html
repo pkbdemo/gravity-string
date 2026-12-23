@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>stage</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}#m{position:fixed;left:8px;bottom:8px;color:#9f9;font:12px monospace;white-space:pre}</style>
+<canvas id="c"></canvas><div id="m"></div>
+<script type="module">
+// 開發用：讓機器人飛到指定星宿後定格或播放。?cell=7&t=6&skin=0&nova=1&play=1&small=1&seed=x
+import { Renderer } from '../src/render/renderer.js'; import { Scene } from '../src/render/scene.js'; import { Sky } from '../src/render/sky.js'; import { grab } from '../src/render/assets.js';
+import { Sim, DT } from '../src/core/sim.js'; import { Bot } from '../src/core/bot.js'; import { SKINS } from '../src/data/skins.js'; import { sectorOf } from '../src/core/world.js';
+const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? Number(q.get(k)) : d), m = document.getElementById('m');
+const canvas = document.getElementById('c'), t0 = performance.now();
+try {
+  const R = new Renderer(canvas, { base: '../assets/', small: !!num('small', 0) });
+  const [sky, rocks] = await Promise.all([grab('../assets/sky.bin'), grab('../assets/rocks.bin')]);
+  const S = new Sky(sky); R.finish(S, rocks); const scene = new Scene(R, S); window.scene = scene; window.R = R;
+  const size = () => { const d = Math.min(devicePixelRatio || 1, 2); R.resize(Math.round(innerWidth * d), Math.round(innerHeight * d)); scene.cam.size(innerWidth, innerHeight); }; size(); addEventListener('resize', size);
+  const cell = num('cell', 0), sec = sectorOf(cell); await Promise.all([R.lib.sector(sec), R.lib.sector(Math.min(4, sec + 1))]);
+  let time = 10, sim, bot; const skin = SKINS[num('skin', 0)];
+  const go = (seed) => { sim = new Sim({ seed, startCell: cell, gift: !!num('gift', 0) }); bot = new Bot(); scene.reset(sim); window.sim = sim; };
+  const run = (dt, draw = true) => { const n = Math.round(dt / DT); for (let i = 0; i < n && !sim.dead; i++) { sim.step(bot.act(sim)); scene.track(sim); for (const e of sim.ev) { scene.T = sim.tick * DT; scene.handle(e); } sim.ev.length = 0; } time += dt; if (draw) scene.frame({ a: 1, dt, time, skin, beat: 0.3 }); };
+  go(q.get('seed') || 'stage'); let left = num('t', 4); while (left > 0) { run(1 / 60, left < 1.6); left -= 1 / 60; }
+  if (num('nova', 0)) { sim.nova = 500; for (let i = 0; i < 40; i++) run(1 / 60); }
+  window.step = (s) => { for (let i = 0; i < s * 60; i++) run(1 / 60); }; window.go = go;
+  m.textContent = `ready ${(performance.now() - t0).toFixed(0)}ms hdr=${R.hdr} msaa=${R.samples} cell=${sim.cell} dead=${sim.dead && sim.dead.cause}`;
+  document.title = 'stage ready';
+  if (num('play', 0)) { let last = performance.now(); const loop = (n) => { const dt = Math.min(0.05, (n - last) / 1000); last = n; R.adapt(dt * 1000); run(Math.round(dt * 120) / 120 || DT); if (sim.dead) go('s' + Math.random()); m.textContent = `${(1000 / R.ema).toFixed(0)}fps scale=${R.scale} cell=${sim.cell}`; requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+} catch (e) { m.textContent = String(e.stack || e); document.title = 'stage error'; console.error(e); }
+</script>

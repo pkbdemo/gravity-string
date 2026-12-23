@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>listen</title><button id="b">play</button><pre id="m"></pre>
+<script type="module">
+// 開發用：離線渲染配樂，量測峰值、響度與頻率分布
+import { Engine } from '../src/audio/engine.js'; import { Music } from '../src/audio/music.js'; import { Sfx } from '../src/audio/sfx.js'; import { SCORES } from '../src/audio/scores.js';
+const src = new Engine(); src.names = {}; src.bank = {}; await src.load('../assets/'); document.title = 'listen ready ' + Object.keys(src.names).length;
+const db = (v) => +(20 * Math.log10(v + 1e-9)).toFixed(1);
+function stats(buf) { const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, sr = buf.sampleRate; let pk = 0, sum = 0, lo = 0, hi = 0, l1 = 0, h1 = 0, w = 0; const kl = 1 - Math.exp(-6.283 * 200 / sr), kh = 1 - Math.exp(-6.283 * 2500 / sr);
+  for (let i = 0; i < n; i++) { const m = (L[i] + R[i]) / 2; pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); sum += m * m; l1 += (m - l1) * kl; h1 += (m - h1) * kh; lo += l1 * l1; hi += (m - h1) ** 2; w += ((L[i] - R[i]) / 2) ** 2; }
+  return { peak: db(pk), rms: db(Math.sqrt(sum / n)), low: Math.round(100 * lo / sum), high: Math.round(100 * hi / sum), side: Math.round(100 * w / (sum + w)) }; }
+window.renderMusic = async (sector, level, sec = 14, nova = false) => { const c = new OfflineAudioContext(2, 44100 * sec, 44100), e = new Engine(c); e.bank = src.bank; e.names = src.names; e.maxVoices = 1e6; const m = new Music(e); m.ahead = sec; m.start(sector, level); m.level = level; m.nova = nova; m.tick(); return stats(await c.startRendering()); };
+window.renderSfx = async (ev, level = 2, dry = false) => { const c = new OfflineAudioContext(2, 44100 * 3, 44100), e = new Engine(c); e.bank = src.bank; e.names = src.names; e.maxVoices = 1e6; const m = new Music(e), s = new Sfx(e, m); if (!dry) { m.ahead = 3; m.start(0, level); m.tick(); } s.handle(ev, null); return stats(await c.startRendering()); };
+window.all = async () => { const out = {}; await Promise.all(SCORES.map(async (s, k) => { out[s.name] = await Promise.all([0, 2, 5, 8].map((l) => renderMusic(k, l))); })); return out; };
+</script>
