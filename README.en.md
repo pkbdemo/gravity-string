@@ -52,8 +52,8 @@ Your records stay in your browser. There is no server, no tracking and no advert
 ## Under the hood
 
 - Plain HTML, CSS, JavaScript modules and WebGL2. No frameworks, no packages, no build step.
-- Physics runs at a fixed 120 steps per second with its own trigonometry, so a recorded flight plays back the same in different browsers.
-- The browser performs the score live. Instruments join as the multiplier rises, and sound effects follow the current chord.
+- Physics runs at a fixed 120 steps per second with its own trigonometry. A recorded flight gives bit-for-bit the same result in Chromium, Firefox and WebKit.
+- The browser performs the score live. Instruments join as the multiplier rises, and sound effects follow the current chord. You can hear it on its own on the [listening page](https://pkbdemo.github.io/gravity-string/tools/listen.html) (in Chinese).
 - Difficulty was tuned by flying bots with five levels of precision (`tools/playtest.mjs`).
 
 ```

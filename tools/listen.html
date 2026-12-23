@@ -1,13 +1,48 @@
-<!doctype html><meta charset="utf-8"><title>listen</title><button id="b">play</button><pre id="m"></pre>
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#0b1230"><title>引力弦 配樂試聽</title><link rel="icon" href="../assets/icons/icon.svg">
+<style>
+  :root { color-scheme: dark; --gold: #e8c98a; --silver: #c9d2ea; --line: #3a4675; }
+  body { margin: 0 auto; max-width: 34rem; padding: 2.2rem 1.2rem 4rem; background: #0b1230; color: var(--silver); font: 1rem/1.7 "PingFang TC", "Microsoft JhengHei UI", "Noto Sans TC", system-ui, sans-serif; }
+  h1 { font-size: 1.9rem; font-weight: 500; line-height: 1.25; margin: 0 0 .5rem; color: var(--gold); } h2 { font-size: 1.15rem; font-weight: 500; margin: 2.2rem 0 .6rem; color: var(--gold); } p { margin: 0 0 1.2rem; } a { color: var(--gold); }
+  button { font: inherit; color: var(--silver); background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: .55rem 0; min-height: 44px; text-align: start; cursor: pointer; }
+  button:hover, button[aria-pressed=true] { color: #fff6df; border-color: var(--gold); } button:disabled { opacity: .45; cursor: default; } :focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
+  #themes button { display: flex; gap: 1.2rem; width: 100%; } #themes b { font-weight: 500; font-size: 1.2rem; min-width: 4em; } #themes span { opacity: .8; }
+  .mix { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.6rem; margin-top: 1.4rem; } .mix label { display: flex; align-items: center; gap: .7rem; min-height: 44px; } input { accent-color: var(--gold); } input[type=range] { width: 11rem; } output { min-width: 2.2em; color: var(--gold); }
+  #fx { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr)); gap: .3rem 1.4rem; } table { border-collapse: collapse; font-size: .92rem; } th, td { text-align: start; font-weight: 400; padding: .3rem 1.4rem .3rem 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; } th { color: var(--gold); }
+</style>
+<h1>引力弦　配樂試聽</h1>
+<p>遊戲裡的倍率越高，加入的樂器越多。選一個星域，再拉動倍率聽聽看。換星域會等到小節結束才接過去，和遊戲裡一樣。</p>
+<div id="themes"></div>
+<div class="mix"><label>倍率 <input id="level" type="range" min="0" max="8" value="2"><output id="lv">×3</output></label><label><input id="nova" type="checkbox"> 超新星</label><button id="stop" disabled>停止</button></div>
+<h2>音效</h2>
+<p>音高會跟著當下的和弦走，所以邊放配樂邊按最有意思。</p>
+<div id="fx"></div>
+<h2>響度量測</h2>
+<p>在背景算出每個星域四種倍率的峰值，單位是 dBFS，越接近 0 越大聲。</p>
+<button id="measure">開始量測</button><div id="m"></div>
+<p style="margin-top:2.4rem"><a href="../">回到遊戲</a></p>
 <script type="module">
-// 開發用：離線渲染配樂，量測峰值、響度與頻率分布
+// 開發用：試聽與離線量測配樂。主控台也能用 renderMusic(星域, 倍率)、renderSfx(事件)、all()
 import { Engine } from '../src/audio/engine.js'; import { Music } from '../src/audio/music.js'; import { Sfx } from '../src/audio/sfx.js'; import { SCORES } from '../src/audio/scores.js';
-const src = new Engine(); src.names = {}; src.bank = {}; await src.load('../assets/'); document.title = 'listen ready ' + Object.keys(src.names).length;
+const $ = (id) => document.getElementById(id), THEMES = [['青龍', '角調式，清新流動'], ['玄武', '羽調式，深海般的低吟'], ['白虎', '商調式，大漠行軍'], ['朱雀', '徵調式，烈火快板'], ['紫微垣', '宮調式，天心莊嚴']], p = { r: 60 };
+const FX = [['勾住', { type: 'link', r: 150, p }], ['放開', { type: 'release', sling: 1, tight: 1, p }], ['擦邊', { type: 'graze', q: 0.9 }], ['星屑', { type: 'dust' }], ['客星', { type: 'guest' }], ['倍率提高', { type: 'mult', m: 4 }], ['護佑已滿', { type: 'ready' }], ['超新星', { type: 'nova' }], ['撞碎小行星', { type: 'smash', cause: 'rock' }], ['星球碎裂', { type: 'burst', p }], ['弦彈回', { type: 'edge', side: 1 }], ['進入新星宿', { type: 'cell', cell: 8 }], ['巡天一周', { type: 'lap', n: 1, pts: 5000 }], ['墜毀', { type: 'die' }]];
+const src = new Engine(), music = new Music(src), sfx = new Sfx(src, music), ready = src.load('../assets/').then(() => { document.title = '引力弦 配樂試聽'; window.ready = true; });
+const mark = () => { [...$('themes').children].forEach((b, i) => b.setAttribute('aria-pressed', String(music.on && (music.swap ?? music.sector) === i))); $('stop').disabled = !music.on; };
+const wake = async () => { src.unlock(); await ready; };
+THEMES.forEach(([n, d], i) => { const b = document.createElement('button'), h = document.createElement('b'), s = document.createElement('span'); h.textContent = n; s.textContent = d; b.append(h, s); b.onclick = async () => { await wake(); if (music.on) music.to(i); else music.start(i, +$('level').value); mark(); }; $('themes').append(b); });
+FX.forEach(([n, e]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = async () => { await wake(); sfx.handle(e, null); }; $('fx').append(b); });
+$('level').oninput = () => { music.want = +$('level').value; $('lv').textContent = `×${+$('level').value + 1}`; }; $('nova').onchange = () => { music.nova = $('nova').checked; }; $('stop').onclick = () => { music.stop(); mark(); }; mark();
+setInterval(() => { music.want = +$('level').value; music.tick(); }, 40);
+
 const db = (v) => +(20 * Math.log10(v + 1e-9)).toFixed(1);
 function stats(buf) { const L = buf.getChannelData(0), R = buf.getChannelData(1), n = L.length, sr = buf.sampleRate; let pk = 0, sum = 0, lo = 0, hi = 0, l1 = 0, h1 = 0, w = 0; const kl = 1 - Math.exp(-6.283 * 200 / sr), kh = 1 - Math.exp(-6.283 * 2500 / sr);
   for (let i = 0; i < n; i++) { const m = (L[i] + R[i]) / 2; pk = Math.max(pk, Math.abs(L[i]), Math.abs(R[i])); sum += m * m; l1 += (m - l1) * kl; h1 += (m - h1) * kh; lo += l1 * l1; hi += (m - h1) ** 2; w += ((L[i] - R[i]) / 2) ** 2; }
   return { peak: db(pk), rms: db(Math.sqrt(sum / n)), low: Math.round(100 * lo / sum), high: Math.round(100 * hi / sum), side: Math.round(100 * w / (sum + w)) }; }
-window.renderMusic = async (sector, level, sec = 14, nova = false) => { const c = new OfflineAudioContext(2, 44100 * sec, 44100), e = new Engine(c); e.bank = src.bank; e.names = src.names; e.maxVoices = 1e6; const m = new Music(e); m.ahead = sec; m.start(sector, level); m.level = level; m.nova = nova; m.tick(); return stats(await c.startRendering()); };
-window.renderSfx = async (ev, level = 2, dry = false) => { const c = new OfflineAudioContext(2, 44100 * 3, 44100), e = new Engine(c); e.bank = src.bank; e.names = src.names; e.maxVoices = 1e6; const m = new Music(e), s = new Sfx(e, m); if (!dry) { m.ahead = 3; m.start(0, level); m.tick(); } s.handle(ev, null); return stats(await c.startRendering()); };
+const offline = (sec) => { const c = new OfflineAudioContext(2, 44100 * sec, 44100), e = new Engine(c); e.bank = src.bank; e.names = src.names; e.maxVoices = 1e6; return [c, e]; };
+window.renderMusic = async (sector, level, sec = 14, nova = false) => { await ready; const [c, e] = offline(sec), m = new Music(e); m.ahead = sec; m.start(sector, level); m.nova = nova; m.tick(); return stats(await c.startRendering()); };
+window.renderSfx = async (ev, level = 2, dry = false) => { await ready; const [c, e] = offline(3), m = new Music(e), s = new Sfx(e, m); if (!dry) { m.ahead = 3; m.start(0, level); m.tick(); } s.handle(ev, null); return stats(await c.startRendering()); };
 window.all = async () => { const out = {}; await Promise.all(SCORES.map(async (s, k) => { out[s.name] = await Promise.all([0, 2, 5, 8].map((l) => renderMusic(k, l))); })); return out; };
+$('measure').onclick = async () => { const b = $('measure'); b.disabled = true; b.textContent = '量測中'; const o = await all(), t = document.createElement('table'), row = (tag, cells) => { const r = t.insertRow(); for (const x of cells) { const c = document.createElement(tag); c.textContent = x; r.append(c); } }; row('th', ['星域', '×1', '×3', '×6', '×9']); SCORES.forEach((s, i) => row('td', [THEMES[i][0], ...o[s.name].map((r) => r.peak)])); $('m').replaceChildren(t); b.disabled = false; b.textContent = '再量一次'; };
 </script>
+</html>

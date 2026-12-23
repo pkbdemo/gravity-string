@@ -29,21 +29,23 @@ export class Engine {
 
   build() {
     const c = this.ctx, g = (v) => { const n = c.createGain(); n.gain.value = v; return n; };
+    // 共用的濾波器固定用雙聲道，音源時有時無才不會讓聲道數跳來跳去而產生雜音
+    const bq = () => { const n = c.createBiquadFilter(); n.channelCount = 2; n.channelCountMode = 'explicit'; return n; };
     this.out = g(this.vol.master);
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = 0.004; lim.release.value = 0.16;
+    const lim = c.createDynamicsCompressor(); lim.channelCount = 2; lim.channelCountMode = 'explicit'; lim.threshold.value = -9; lim.knee.value = 8; lim.ratio.value = 9; lim.attack.value = 0.004; lim.release.value = 0.16;
     this.out.connect(lim); const trim = g(0.46); lim.connect(trim);
     // 最後一道柔性限幅：0.7 以下原封不動，再大聲也只會慢慢貼近 0.96，不會爆音（曲線的輸入範圍是正負 2）
     const soft = c.createWaveShaper(), curve = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = i / 1024 - 2, a = Math.abs(x); curve[i] = a < 0.7 ? x : Math.sign(x) * (0.7 + 0.26 * Math.tanh((a - 0.7) / 0.26)); }
     soft.curve = curve; soft.oversample = '2x'; trim.connect(soft); soft.connect(c.destination); this.post = soft;
-    this.music = g(this.vol.music); this.duckG = g(1); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 19000; this.lp.Q.value = 0.4;
-    const air = c.createBiquadFilter(), mud = c.createBiquadFilter(); air.type = 'highshelf'; air.frequency.value = 3200; air.gain.value = 5; mud.type = 'lowshelf'; mud.frequency.value = 150; mud.gain.value = -2.5; // 補空氣感、收低頻
+    this.music = g(this.vol.music); this.duckG = g(1); this.lp = bq(); this.lp.type = 'lowpass'; this.lp.frequency.value = 19000; this.lp.Q.value = 0.4;
+    const air = bq(), mud = bq(); air.type = 'highshelf'; air.frequency.value = 3200; air.gain.value = 5; mud.type = 'lowshelf'; mud.frequency.value = 150; mud.gain.value = -2.5; // 補空氣感、收低頻
     this.music.connect(mud); mud.connect(air); air.connect(this.lp); this.lp.connect(this.duckG); this.duckG.connect(this.out);
     this.sfx = g(this.vol.sfx); this.sfx.connect(this.out);
     // 殘響：即時生成的脈衝響應，不必下載
-    this.rev = c.createConvolver(); this.rev.buffer = this.#impulse(3.1); this.revIn = g(1); const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 190; const revOut = g(0.85);
+    this.rev = c.createConvolver(); this.rev.buffer = this.#impulse(3.1); this.revIn = g(1); const hp = bq(); hp.type = 'highpass'; hp.frequency.value = 190; const revOut = g(0.85);
     this.revIn.connect(hp); hp.connect(this.rev); this.rev.connect(revOut); revOut.connect(this.duckG);
     // 附點八分的左右回聲
-    this.dlyIn = g(1); this.dL = c.createDelay(2); this.dR = c.createDelay(2); const fb = g(0.36), tone = c.createBiquadFilter(), pl = c.createStereoPanner(), pr = c.createStereoPanner(), dOut = g(0.5);
+    this.dlyIn = g(1); this.dL = c.createDelay(2); this.dR = c.createDelay(2); const fb = g(0.36), tone = bq(), pl = c.createStereoPanner(), pr = c.createStereoPanner(), dOut = g(0.5);
     tone.type = 'lowpass'; tone.frequency.value = 2600; pl.pan.value = -0.7; pr.pan.value = 0.7;
     this.dlyIn.connect(this.dL); this.dL.connect(pl); this.dL.connect(this.dR); this.dR.connect(pr); this.dR.connect(tone); tone.connect(fb); fb.connect(this.dL); pl.connect(dOut); pr.connect(dOut); dOut.connect(this.duckG); dOut.connect(this.revIn);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

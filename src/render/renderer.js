@@ -4,6 +4,7 @@ import { createGL, Program, Target, MsaaTarget, Stream } from './gl.js';
 import * as S from './shaders.js';
 import { Library, rockMeshes } from './assets.js';
 import { SECTORS } from './palette.js';
+import { Pace } from './pace.js';
 
 const KEY = (() => { const v = [-0.55, 0.62, 0.56], l = Math.hypot(...v); return v.map((c) => c / l); })();
 
@@ -14,7 +15,7 @@ export class Renderer {
     const gl = (this.gl = c.gl);
     this.canvas = canvas; this.hdr = c.hdr; this.small = small;
     this.samples = small || !c.hdr ? 0 : Math.min(4, c.maxSamples);
-    this.scale = 1; this.slowT = 0; this.fastT = 0; this.ema = 16;
+    this.scale = 1; this.pace = new Pace(this.samples > 1);
     const P = (n, v, f) => new Program(gl, n, v, f);
     this.p = {
       bg: P('bg', S.FULL_VS, S.BG_FS), star: P('star', S.STAR_VS, S.STAR_FS), body: P('body', S.BODY_VS, S.BODY_FS), rock: P('rock', S.ROCK_VS, S.ROCK_FS),
@@ -124,16 +125,7 @@ export class Renderer {
   }
 
   /** 依實際幀時間自動升降解析度 */
-  adapt(ms) {
-    if (ms > 200 || this.locked) return;
-    this.ema += (ms - this.ema) * 0.06;
-    this.slowT = this.ema > 21 ? this.slowT + ms : 0; this.fastT = this.ema < 17.4 ? this.fastT + ms : 0;
-    // 降到六成仍然沒有變快：是系統把幀率鎖住了（例如省電模式），還原畫質就好
-    if (this.slowT > 900 && this.scale <= 0.63 && this.ema > this.from * 0.9) { this.scale = 1; this.locked = true; this.#targets(); return; }
-    if (this.slowT > 900 && this.scale === 1) this.from = this.ema;
-    if (this.slowT > 900 && this.scale > 0.5) { this.scale = Math.max(0.5, this.scale - 0.125); this.slowT = 0; this.capped = (this.capped || 0) + 1; this.#targets(); }
-    else if (this.fastT > 9000 && this.scale < 1 && (this.capped || 0) < 3) { this.scale = Math.min(1, this.scale + 0.125); this.fastT = 0; this.#targets(); }
-  }
+  adapt(ms) { const p = this.pace; if (!p.push(ms)) return; this.scale = p.scale; if (!p.msaa) this.samples = 0; this.#targets(); }
 
   // ---- 繪製 -----------------------------------------------------------
   #cam(p, o) { const c = o.cam; return p.use().v4('uCam', c.x + c.sx, c.y + c.sy, 1 / c.halfW, 1 / c.halfH).v2('uRot', c.rx, c.ry).f('uTime', o.time).f('uPx', (2 * c.halfW) / this.scene.w); }
